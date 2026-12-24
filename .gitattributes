@@ -1,0 +1,2 @@
+# init.sh runs inside a Linux container and must keep LF line endings
+*.sh text eol=lf
