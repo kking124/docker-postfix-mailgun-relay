@@ -13,7 +13,7 @@ RUN apk upgrade --no-cache && \
         'smtpd_banner = $myhostname ESMTP' \
         'relayhost = [smtp-relay.gmail.com]:587' \
         'inet_interfaces = all' \
-        'inet_protocols = ipv4' \
+        'inet_protocols = all' \
         'smtpd_relay_restrictions = permit_mynetworks, defer_unauth_destination' \
         'smtp_sasl_auth_enable = no' \
         'smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt' \
