@@ -1,47 +1,46 @@
-FROM ubuntu:16.04
-MAINTAINER https://github.com/bittrance
+# pebble (unused here) ships in the base image outside apt, so upgrades cannot
+# patch it. Copying into scratch keeps it out of the final image layers too.
+FROM ubuntu:26.04 AS base
+RUN rm -f /usr/bin/pebble
 
-ENV DEBIAN_FRONTEND noninteractive
+FROM scratch
+COPY --from=base / /
+
+ENV DEBIAN_FRONTEND=noninteractive
 
 USER root
 
-RUN apt-get update && \
-#>> Postfix setup
+RUN apt-get -y update && apt-get -y upgrade && \
 apt-get -q -y --no-install-recommends install \
     postfix \
     mailutils \
     libsasl2-2 \
     ca-certificates \
+    ssl-cert \
+    tzdata \
     libsasl2-modules && \
-# main.cf
 postconf -e smtpd_banner="\$myhostname ESMTP" && \
-postconf -e relayhost=[smtp.mailgun.org]:2525 && \
-postconf -e smtp_sasl_auth_enable=yes && \
-postconf -e smtp_sasl_password_maps=hash:/etc/postfix/sasl_passwd && \
-postconf -e smtp_sasl_security_options=noanonymous && \
-postconf -e smtp_tls_CAfile=/etc/postfix/cacert.pem  && \
-postconf -e smtp_use_tls=yes && \
-
-#>> Setup syslog-ng to echo postfix log data to the screen
+postconf -e relayhost=[smtp-relay.gmail.com]:587 && \
+postconf -e inet_protocols=ipv4 && \
+postconf -e smtp_sasl_auth_enable=no && \
+postconf -e smtp_tls_CApath=/etc/ssl/certs && \
+postconf -e smtp_tls_security_level=may && \
+postconf -e smtpd_tls_security_level=may && \
+postconf -e smtpd_tls_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem && \
+postconf -e smtpd_tls_key_file=/etc/ssl/private/ssl-cert-snakeoil.key && \
 apt-get install -q -y --no-install-recommends \
     syslog-ng \
     syslog-ng-core && \
-# system() can't be used since Docker doesn't allow access to /proc/kmsg.
-# https://groups.google.com/forum/#!topic/docker-user/446yoB0Vx6w
 sed -i -E 's/^(\s*)system\(\);/\1unix-stream("\/dev\/log");/' /etc/syslog-ng/syslog-ng.conf && \
-# https://github.com/LyleScott/docker-postfix-gmail-relay/issues/1
 sed -i '/^smtp_tls_CAfile =/d' /etc/postfix/main.cf && \
-
 apt-get install -q -y --no-install-recommends \
-    supervisor
+    supervisor && \
+rm -rf /var/lib/apt/lists/* /tmp/* && \
+apt-get autoremove -y && \
+apt-get autoclean
 
 COPY supervisord.conf /etc/supervisor/
 COPY init.sh /opt/init.sh
-
-#>> Cleanup
-RUN rm -rf /var/lib/apt/lists/* /tmp/* && \
-apt-get autoremove -y && \
-apt-get autoclean
 
 EXPOSE 25
 

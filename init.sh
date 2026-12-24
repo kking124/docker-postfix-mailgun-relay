@@ -1,14 +1,22 @@
-#!/bin/sh
+#!/bin/bash
 
 # Set timezone
 if [ ! -z "${SYSTEM_TIMEZONE}" ]; then
     echo "configuring system timezone"
     echo "${SYSTEM_TIMEZONE}" > /etc/timezone
+    ln -snf "/usr/share/zoneinfo/${SYSTEM_TIMEZONE}" /etc/localtime
     dpkg-reconfigure -f noninteractive tzdata
+fi
+
+if [ ! -z "${MYHOSTNAME}" ]; then
+    echo "setting myhostname = ${MYHOSTNAME}"
+    postconf -e myhostname="${MYHOSTNAME}"
 fi
 
 # Set mynetworks for postfix relay
 if [ ! -z "${MYNETWORKS}" ]; then
+    ORIG_MYNETWORKS=$(postconf -h mydestination)
+    echo "original mynetworks = ${ORIG_MYNETWORKS}"
     echo "setting mynetworks = ${MYNETWORKS}"
     postconf -e mynetworks="${MYNETWORKS}"
 fi
